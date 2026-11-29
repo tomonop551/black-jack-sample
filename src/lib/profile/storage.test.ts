@@ -1,6 +1,19 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import type { GameResult } from '../blackjack'
 import { applyResult, initialProfile } from './profile'
 import { loadProfile, saveProfile } from './storage'
+import type { RecordResultInput } from './types'
+
+// What: a round record with only the flags a test cares about spelled out.
+// Mirrors the helper in profile.test.ts so every applyResult call site uses
+// the RecordResultInput signature.
+function round(
+  result: Exclude<GameResult, null>,
+  bet: number,
+  flags: Partial<RecordResultInput> = {},
+): RecordResultInput {
+  return { result, bet, playerBlackjack: false, doubled: false, ...flags }
+}
 
 // Why not import the key from storage.ts? The key is part of the on-disk
 // contract for existing players, so the test pins the literal to make an
@@ -59,7 +72,7 @@ describe('loadProfile', () => {
 
   // What: a saved profile survives the save/load round trip unchanged.
   it('returns the stored profile after a save round trip', async () => {
-    const played = applyResult(initialProfile(), 'playerWin', 100, true)
+    const played = applyResult(initialProfile(), round('playerWin', 100, { playerBlackjack: true }))
 
     await saveProfile(played)
     const loaded = await loadProfile()
@@ -104,7 +117,7 @@ describe('saveProfile', () => {
   // What: the save writes the JSON record under the contract key and echoes
   // the profile back so the mutation can seed the query cache.
   it('persists the record and returns the same profile', async () => {
-    const played = applyResult(initialProfile(), 'dealerWin', 50, false)
+    const played = applyResult(initialProfile(), round('dealerWin', 50))
 
     const returned = await saveProfile(played)
 
